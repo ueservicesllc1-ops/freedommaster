@@ -323,20 +323,19 @@ app.MapPost("/api/admin/generate-key", (HttpContext ctx, AdminGenerateRequest re
     return Results.Ok(lic);
 });
 
-// ---------- Free Lyrics Transcription (Groq Whisper v3 Turbo — free tier, word-level timestamps) ----------
+// ---------- Free Lyrics Transcription (Gemini Free / Groq Whisper / OpenAI Whisper) ----------
 app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
 {
     var groqKey = Environment.GetEnvironmentVariable("GROQ_API_KEY") ?? "";
+    var geminiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY") ?? "";
     var openaiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? "";
-    var useGroq = !string.IsNullOrWhiteSpace(groqKey);
-    var apiKey = useGroq ? groqKey : openaiKey;
 
-    if (string.IsNullOrWhiteSpace(apiKey))
+    if (string.IsNullOrWhiteSpace(groqKey) && string.IsNullOrWhiteSpace(geminiKey) && string.IsNullOrWhiteSpace(openaiKey))
     {
         return Results.Ok(new
         {
             configured = false,
-            error = "Agrega GROQ_API_KEY (gratis en console.groq.com) en Railway Variables para transcripción automática, o pega la letra manualmente abajo.",
+            error = "Agrega GEMINI_API_KEY (gratis en aistudio.google.com/apikey) o GROQ_API_KEY en Railway Variables para transcripción automática, o pega la letra manualmente abajo.",
         });
     }
 
@@ -348,9 +347,78 @@ app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
     if (file is null || file.Length == 0)
         return Results.BadRequest(new { error = "No se recibió ningún archivo de audio." });
     if (file.Length > 25 * 1024 * 1024)
-        return Results.BadRequest(new { error = "El archivo excede 25 MB. Sube un MP3/M4A (o usa el compresor automático)." });
+        return Results.BadRequest(new { error = "El archivo excede 25 MB." });
 
     var lang = form["language"].FirstOrDefault();
+
+    // Option 1: Google Gemini Free API (works everywhere with a Google account!)
+    if (!string.IsNullOrWhiteSpace(geminiKey) && string.IsNullOrWhiteSpace(groqKey))
+    {
+        await using var ms = new MemoryStream();
+        await file.CopyToAsync(ms);
+        var b64 = Convert.ToBase64String(ms.ToArray());
+        var mime = string.IsNullOrWhiteSpace(file.ContentType) ? "audio/wav" : file.ContentType;
+        var langHint = lang == "es" ? "en español" : (lang == "en" ? "en inglés" : "en el idioma original");
+
+        var geminiBody = new
+        {
+            contents = new[]
+            {
+                new
+                {
+                    parts = new object[]
+                    {
+                        new { inline_data = new { mime_type = mime, data = b64 } },
+                        new { text = $"Transcribe la letra cantada de esta canción {langHint} línea por línea con su tiempo exacto en segundos. Devuelve SOLO un JSON válido con este formato exacto sin texto adicional ni bloques markdown: {{\"segments\":[{{\"start\":12.5,\"end\":16.2,\"text\":\"línea cantada\"}}]}}. Si es instrumental sin voz devuelve {{\"segments\":[]}}." },
+                    },
+                },
+            },
+            generationConfig = new { responseMimeType = "application/json", temperature = 0.1 },
+        };
+
+        using var gHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
+        var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(geminiKey)}";
+        using var gRes = await gHttp.PostAsync(url, new StringContent(JsonSerializer.Serialize(geminiBody), System.Text.Encoding.UTF8, "application/json"));
+        var gText = await gRes.Content.ReadAsStringAsync();
+        if (!gRes.IsSuccessStatusCode)
+            return Results.Json(new { configured = true, error = $"Error de Gemini ({(int)gRes.StatusCode}): {gText}" }, statusCode: 502);
+
+        using var gDoc = JsonDocument.Parse(gText);
+        var rawJson = gDoc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString() ?? "{}";
+        rawJson = rawJson.Trim().Trim('`');
+        if (rawJson.StartsWith("json", StringComparison.OrdinalIgnoreCase)) rawJson = rawJson[4..].Trim();
+
+        var gSegments = new List<object>();
+        using (var parsed = JsonDocument.Parse(rawJson))
+        {
+            if (parsed.RootElement.TryGetProperty("segments", out var segArr) && segArr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var s in segArr.EnumerateArray())
+                {
+                    gSegments.Add(new
+                    {
+                        text = s.TryGetProperty("text", out var st) ? st.GetString() : "",
+                        start = s.TryGetProperty("start", out var ss) ? ss.GetDouble() : 0.0,
+                        end = s.TryGetProperty("end", out var se) ? se.GetDouble() : 0.0,
+                    });
+                }
+            }
+        }
+
+        return Results.Ok(new
+        {
+            configured = true,
+            provider = "Google Gemini 2.5 Flash (Gratis)",
+            text = "",
+            language = lang ?? "auto",
+            words = Array.Empty<object>(),
+            segments = gSegments,
+        });
+    }
+
+    // Option 2: Groq Whisper or OpenAI Whisper
+    var useGroq = !string.IsNullOrWhiteSpace(groqKey);
+    var apiKey = useGroq ? groqKey : openaiKey;
     var endpoint = useGroq
         ? "https://api.groq.com/openai/v1/audio/transcriptions"
         : "https://api.openai.com/v1/audio/transcriptions";
