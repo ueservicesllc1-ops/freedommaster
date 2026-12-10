@@ -378,19 +378,31 @@ app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
 
         using var gHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
         var cleanKey = geminiKey.Trim();
-        var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(cleanKey)}";
-        using var gReq = new HttpRequestMessage(HttpMethod.Post, url)
+        var payloadStr = JsonSerializer.Serialize(geminiBody);
+        string? gText = null;
+        string usedModel = "gemini-3-flash-preview";
+        int lastStatus = 500;
+
+        foreach (var modelName in new[] { "gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite-preview" })
         {
-            Content = new StringContent(JsonSerializer.Serialize(geminiBody), System.Text.Encoding.UTF8, "application/json"),
-        };
-        using var gRes = await gHttp.SendAsync(gReq);
-        var gText = await gRes.Content.ReadAsStringAsync();
-        if (!gRes.IsSuccessStatusCode)
+            var url = $"https://generativelanguage.googleapis.com/v1beta/models/{modelName}:generateContent?key={Uri.EscapeDataString(cleanKey)}";
+            using var gReq = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(payloadStr, System.Text.Encoding.UTF8, "application/json"),
+            };
+            using var gRes = await gHttp.SendAsync(gReq);
+            lastStatus = (int)gRes.StatusCode;
+            gText = await gRes.Content.ReadAsStringAsync();
+            if (gRes.IsSuccessStatusCode) { usedModel = modelName; break; }
+            if (lastStatus is not (503 or 404 or 429)) break;
+        }
+
+        if (lastStatus < 200 || lastStatus >= 300 || string.IsNullOrWhiteSpace(gText))
         {
             return Results.Ok(new
             {
                 configured = false,
-                error = $"Gemini no disponible ({(int)gRes.StatusCode}) — usando Whisper local gratis en tu navegador.",
+                error = $"Gemini no disponible ({lastStatus}) — usando Whisper local gratis en tu navegador.",
             });
         }
 
@@ -419,7 +431,7 @@ app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
         return Results.Ok(new
         {
             configured = true,
-            provider = "Google Gemini 2.5 Flash (Gratis)",
+            provider = $"Google {usedModel} (Gratis)",
             text = "",
             language = lang ?? "auto",
             words = Array.Empty<object>(),
