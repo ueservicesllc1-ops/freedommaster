@@ -180,11 +180,15 @@
       <!-- LaCuerda.net Chord-Over-Lyrics + Auto/Manual Lyrics Panel -->
       <div class="sheet-grid">
         <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;" class="no-print">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;" class="no-print">
             <strong style="font-size:14.5px;">🎸 Hoja de Acordes y Letra (estilo LaCuerda.net)</strong>
-            <span style="font-size:12px;color:var(--muted);">Clic en cualquier línea para saltar al audio</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span style="font-size:11.5px;color:var(--muted);">Doble clic en un acorde de arriba para editarlo</span>
+              <button class="btn btn-xs" id="editSheetBtn">✏️ Editar Hoja</button>
+            </div>
           </div>
           <div class="sheet-box" id="sheetBox"></div>
+          <textarea class="sheet-box" id="sheetEditor" style="display:none;width:100%;color:#eef2f7;outline:none;border-color:var(--accent);"></textarea>
         </div>
 
         <div class="card no-print" style="padding:18px;">
@@ -217,7 +221,7 @@
     </div>
   </footer>
 
-  <script src="/chord-engine.js?v=5"></script>
-  <script src="/acordes.js?v=5"></script>
+  <script src="/chord-engine.js?v=6"></script>
+  <script src="/acordes.js?v=6"></script>
 </body>
 </html>

@@ -19,6 +19,9 @@
   const nextChordEl = document.getElementById("nextChord");
   const beatGrid = document.getElementById("beatGrid");
   const sheetBox = document.getElementById("sheetBox");
+  const sheetEditor = document.getElementById("sheetEditor");
+  const editSheetBtn = document.getElementById("editSheetBtn");
+  let customEditedSheetText = null;
 
   const transcribeBtn = document.getElementById("transcribeBtn");
   const langSelect = document.getElementById("langSelect");
@@ -51,6 +54,10 @@
     currentFileName = file.name.replace(/\.[^.]+$/, "");
     whisperWords = null;
     whisperSegments = null;
+    customEditedSheetText = null;
+    sheetEditor.style.display = "none";
+    sheetBox.style.display = "block";
+    editSheetBtn.textContent = "✏️ Editar Hoja";
     transpose = 0;
     customBpm = null;
     customOffsetSec = 0;
@@ -101,6 +108,29 @@
         audio.currentTime = b.start;
         if (audio.paused) { audio.play(); playBtn.textContent = "❚❚ Pause"; }
       };
+      // Double-click or Right-click any beat cell to edit its chord!
+      const editBeatChord = (ev) => {
+        ev.preventDefault();
+        const curLabel = ChordEngine.formatChord(b.root, b.suffix, transpose, notation);
+        const input = prompt(`Editar acorde en ${ChordEngine.formatTime(b.start)} (ej. C, G, Am, F, Dm7, Sol, Fam, N.C.):`, curLabel);
+        if (input === null) return;
+        const parsed = ChordEngine.parseChordSymbol(input);
+        const rawRoot = parsed.root >= 0 ? ((parsed.root - transpose) % 12 + 12) % 12 : -1;
+        const oldRoot = b.root, oldSuf = b.suffix;
+        // Apply to this beat AND contiguous beats that had the same chord (whole bar/block!)
+        for (let k = i; k < analysis.beats.length; k++) {
+          if (analysis.beats[k].root === oldRoot && analysis.beats[k].suffix === oldSuf) {
+            analysis.beats[k].root = rawRoot;
+            analysis.beats[k].suffix = parsed.suffix;
+          } else break;
+        }
+        customEditedSheetText = null;
+        renderAll();
+        statusMsg.textContent = `✓ Acorde actualizado a ${input.trim()} (hoja LaCuerda.net sincronizada).`;
+      };
+      cell.ondblclick = editBeatChord;
+      cell.oncontextmenu = editBeatChord;
+      cell.title = "Clic: reproducir · Doble clic o clic derecho: editar acorde";
       beatGrid.appendChild(cell);
     });
 
@@ -144,6 +174,7 @@
   }
 
   function exportPlainText() {
+    if (customEditedSheetText !== null) return customEditedSheetText;
     if (!analysis) return "";
     const lines = ChordEngine.buildLaCuerdaSheet({
       beats: analysis.beats,
@@ -247,9 +278,28 @@
   });
   document.getElementById("printBtn").addEventListener("click", () => window.print());
 
+  editSheetBtn.addEventListener("click", () => {
+    const editing = sheetEditor.style.display === "block";
+    if (!editing) {
+      sheetEditor.value = exportPlainText();
+      sheetBox.style.display = "none";
+      sheetEditor.style.display = "block";
+      editSheetBtn.textContent = "💾 Guardar Hoja";
+      sheetEditor.focus();
+    } else {
+      customEditedSheetText = sheetEditor.value;
+      sheetEditor.style.display = "none";
+      sheetBox.style.display = "block";
+      sheetBox.textContent = customEditedSheetText;
+      editSheetBtn.textContent = "✏️ Editar Hoja";
+      statusMsg.textContent = "✓ Cambios manuales guardados en la hoja (listos para Copiar, .TXT o PDF).";
+    }
+  });
+
   alignBtn.addEventListener("click", () => {
     whisperWords = null;
     whisperSegments = null;
+    customEditedSheetText = null;
     renderSheet();
     lyricsStatus.className = "status-msg";
     lyricsStatus.textContent = "✓ Acordes alineados encima de tu letra.";
