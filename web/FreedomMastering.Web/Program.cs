@@ -323,6 +323,100 @@ app.MapPost("/api/admin/generate-key", (HttpContext ctx, AdminGenerateRequest re
     return Results.Ok(lic);
 });
 
+// ---------- Free Lyrics Transcription (Groq Whisper v3 Turbo — free tier, word-level timestamps) ----------
+app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
+{
+    var groqKey = Environment.GetEnvironmentVariable("GROQ_API_KEY") ?? "";
+    var openaiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? "";
+    var useGroq = !string.IsNullOrWhiteSpace(groqKey);
+    var apiKey = useGroq ? groqKey : openaiKey;
+
+    if (string.IsNullOrWhiteSpace(apiKey))
+    {
+        return Results.Ok(new
+        {
+            configured = false,
+            error = "Agrega GROQ_API_KEY (gratis en console.groq.com) en Railway Variables para transcripción automática, o pega la letra manualmente abajo.",
+        });
+    }
+
+    if (!ctx.Request.HasFormContentType)
+        return Results.BadRequest(new { error = "Se requiere multipart/form-data con el archivo de audio." });
+
+    var form = await ctx.Request.ReadFormAsync();
+    var file = form.Files.GetFile("file");
+    if (file is null || file.Length == 0)
+        return Results.BadRequest(new { error = "No se recibió ningún archivo de audio." });
+    if (file.Length > 25 * 1024 * 1024)
+        return Results.BadRequest(new { error = "El archivo excede 25 MB. Sube un MP3/M4A (o usa el compresor automático)." });
+
+    var lang = form["language"].FirstOrDefault();
+    var endpoint = useGroq
+        ? "https://api.groq.com/openai/v1/audio/transcriptions"
+        : "https://api.openai.com/v1/audio/transcriptions";
+    var model = useGroq ? "whisper-large-v3-turbo" : "whisper-1";
+
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
+    using var mp = new MultipartFormDataContent();
+    await using var stream = file.OpenReadStream();
+    using var fileContent = new StreamContent(stream);
+    fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType ?? "audio/mpeg");
+    mp.Add(fileContent, "file", string.IsNullOrWhiteSpace(file.FileName) ? "audio.mp3" : file.FileName);
+    mp.Add(new StringContent(model), "model");
+    mp.Add(new StringContent("verbose_json"), "response_format");
+    mp.Add(new StringContent("word"), "timestamp_granularities[]");
+    mp.Add(new StringContent("segment"), "timestamp_granularities[]");
+    if (!string.IsNullOrWhiteSpace(lang) && lang != "auto")
+        mp.Add(new StringContent(lang), "language");
+
+    using var req = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = mp };
+    req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+
+    using var res = await http.SendAsync(req);
+    var body = await res.Content.ReadAsStringAsync();
+    if (!res.IsSuccessStatusCode)
+        return Results.Json(new { configured = true, error = $"Error del servicio Whisper ({(int)res.StatusCode}): {body}" }, statusCode: 502);
+
+    using var doc = JsonDocument.Parse(body);
+    var root = doc.RootElement;
+    var words = new List<object>();
+    if (root.TryGetProperty("words", out var wArr) && wArr.ValueKind == JsonValueKind.Array)
+    {
+        foreach (var w in wArr.EnumerateArray())
+        {
+            words.Add(new
+            {
+                word = w.TryGetProperty("word", out var wt) ? wt.GetString() : "",
+                start = w.TryGetProperty("start", out var ws) ? ws.GetDouble() : 0.0,
+                end = w.TryGetProperty("end", out var we) ? we.GetDouble() : 0.0,
+            });
+        }
+    }
+    var segments = new List<object>();
+    if (root.TryGetProperty("segments", out var sArr) && sArr.ValueKind == JsonValueKind.Array)
+    {
+        foreach (var s in sArr.EnumerateArray())
+        {
+            segments.Add(new
+            {
+                text = s.TryGetProperty("text", out var st) ? st.GetString() : "",
+                start = s.TryGetProperty("start", out var ss) ? ss.GetDouble() : 0.0,
+                end = s.TryGetProperty("end", out var se) ? se.GetDouble() : 0.0,
+            });
+        }
+    }
+
+    return Results.Ok(new
+    {
+        configured = true,
+        provider = useGroq ? "Groq Whisper (Gratis)" : "OpenAI Whisper",
+        text = root.TryGetProperty("text", out var txt) ? txt.GetString() : "",
+        language = root.TryGetProperty("language", out var lg) ? lg.GetString() : "",
+        words,
+        segments,
+    });
+});
+
 app.Run();
 
 public sealed record CheckoutRequest(string? Email, string? Plan = "annual");

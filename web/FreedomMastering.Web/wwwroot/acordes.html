@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Acordes y Letra con IA — Freedom Mastering</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .drop-zone {
+      border: 2px dashed var(--border-hi); border-radius: 12px; padding: 36px 24px;
+      text-align: center; background: linear-gradient(180deg, rgba(22,27,35,0.85), rgba(13,16,22,0.9));
+      cursor: pointer; transition: all .18s;
+    }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: rgba(245,166,35,0.06); }
+    .toolbar-row {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--surface); border: 1px solid var(--border-hi); border-radius: 10px;
+      padding: 12px 16px; margin-top: 20px;
+    }
+    .stat-pills { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .pill {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 6px 12px;
+      border-radius: 6px; background: #0b0e14; border: 1px solid var(--border); color: var(--text);
+    }
+    .pill strong { color: var(--accent-hi); }
+    .ctrl-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .btn-xs { padding: 6px 11px; font-size: 12px; border-radius: 6px; }
+
+    /* Chordify Synced Player */
+    .player-card {
+      background: linear-gradient(180deg, #181e28 0%, #0e1218 100%);
+      border: 1px solid var(--border-hi); border-radius: 12px; padding: 18px; margin-top: 16px;
+    }
+    .player-top { display: grid; grid-template-columns: 180px 1fr 140px; gap: 18px; align-items: center; }
+    .big-chord {
+      background: #090b0f; border: 1.5px solid var(--accent); border-radius: 10px;
+      padding: 14px; text-align: center;
+    }
+    .big-chord small { display: block; font-size: 10px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+    .big-chord strong { font-family: 'Space Grotesk', sans-serif; font-size: 38px; color: var(--accent-hi); line-height: 1.1; }
+    .next-chord {
+      background: #0b0e13; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; text-align: center;
+    }
+    .next-chord small { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .next-chord strong { font-family: 'Space Grotesk', sans-serif; font-size: 24px; color: var(--muted); }
+    .seek-wrap { display: flex; flex-direction: column; gap: 10px; }
+    .seek-bar { width: 100%; accent-color: var(--accent); cursor: pointer; height: 6px; }
+
+    /* Beat Grid */
+    .beat-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+      gap: 6px; margin-top: 16px; max-height: 190px; overflow-y: auto; padding-right: 4px;
+    }
+    .beat-cell {
+      background: #0c0f15; border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px 4px; text-align: center; cursor: pointer; transition: all .1s;
+      font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: #cfd7e3;
+    }
+    .beat-cell small { display: block; font-size: 9.5px; font-weight: 500; color: #677388; margin-top: 2px; }
+    .beat-cell:hover { border-color: var(--accent); }
+    .beat-cell.active { background: var(--accent); color: #0e1014; border-color: var(--accent-hi); transform: scale(1.03); }
+    .beat-cell.active small { color: #2b1d05; }
+
+    /* LaCuerda.net Sheet */
+    .sheet-grid { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 18px; margin-top: 18px; align-items: start; }
+    .sheet-box {
+      background: #0a0c10; border: 1px solid var(--border-hi); border-radius: 10px;
+      padding: 22px 24px; min-height: 360px; max-height: 620px; overflow-y: auto;
+      font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14px; line-height: 1.55;
+      white-space: pre-wrap;
+    }
+    .line-chord { color: var(--accent-hi); font-weight: 700; margin-top: 8px; cursor: pointer; }
+    .line-lyric { color: #eef2f7; cursor: pointer; padding: 1px 4px; border-radius: 4px; }
+    .line-lyric.active { background: rgba(245, 166, 35, 0.16); }
+    .line-blank { height: 14px; }
+    .manual-box {
+      width: 100%; min-height: 240px; padding: 12px; border-radius: 8px;
+      background: #0b0e14; border: 1px solid var(--border-hi); color: var(--text);
+      font-family: 'Inter', sans-serif; font-size: 13.5px; resize: vertical;
+    }
+    .progress-track { width: 100%; height: 6px; background: #141923; border-radius: 3px; overflow: hidden; margin-top: 12px; display: none; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width .15s; }
+
+    @media (max-width: 860px) {
+      .player-top, .sheet-grid { grid-template-columns: 1fr; }
+    }
+    @media print {
+      header, .drop-zone, .player-card, .no-print, footer { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .sheet-grid { grid-template-columns: 1fr !important; }
+      .sheet-box { border: none !important; background: #fff !important; max-height: none !important; color: #000 !important; }
+      .line-chord { color: #b85d00 !important; }
+      .line-lyric { color: #000 !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="/">
+        <span class="bars"><i></i><i></i><i></i><i></i><i></i></span>
+        Freedom<span>Master</span>
+      </a>
+      <nav class="nav-links">
+        <a href="/">Inicio</a>
+        <a href="/acordes.html" style="color:var(--accent-hi);">Acordes y Letra</a>
+        <a href="/portal.html">Portal Clientes</a>
+        <a class="btn btn-accent btn-sm" href="/api/download/windows">⬇ Descargar Windows</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top:28px;padding-bottom:60px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:18px;" class="no-print">
+      <div>
+        <div class="eyebrow" style="margin-bottom:8px;"><span class="dot"></span> 100% GRATIS · CHORDIFY + LACUERDA.NET</div>
+        <h1 style="font-family:'Space Grotesk',sans-serif;font-size:30px;line-height:1.15;">Detector de Acordes, Tonalidad y Letra</h1>
+      </div>
+      <div style="font-size:13px;color:var(--muted);">Sube cualquier MP3, WAV o M4A — detecta BPM, Tonalidad, Acordes y Letra sincronizada.</div>
+    </div>
+
+    <!-- Dropzone -->
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="audio/*" hidden />
+      <strong style="font-size:17px;display:block;margin-bottom:6px;">🎵 Arrastra tu canción aquí o haz clic para seleccionarla</strong>
+      <span style="font-size:13px;color:var(--muted);">MP3, WAV, M4A, OGG, FLAC · Análisis armónico instantáneo en tu navegador</span>
+      <div class="progress-track" id="progTrack"><div class="progress-fill" id="progFill"></div></div>
+      <div id="statusMsg" class="status-msg" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- Workspace (hidden until song loaded) -->
+    <div id="workspace" style="display:none;">
+      <!-- Telemetry + Controls -->
+      <div class="toolbar-row no-print">
+        <div class="stat-pills">
+          <div class="pill">Canción: <strong id="songTitle">—</strong></div>
+          <div class="pill">Tonalidad: <strong id="keyBadge">—</strong></div>
+          <div class="pill">BPM: <strong id="bpmBadge">—</strong></div>
+        </div>
+        <div class="ctrl-group">
+          <button class="btn btn-xs" id="trDown">−1 st</button>
+          <span class="pill" id="trVal">0 st</span>
+          <button class="btn btn-xs" id="trUp">+1 st</button>
+          <button class="btn btn-xs" id="notationBtn">Cifrado: Americano (C, G)</button>
+          <button class="btn btn-xs" id="copyBtn">📋 Copiar</button>
+          <button class="btn btn-xs" id="txtBtn">⬇ .TXT</button>
+          <button class="btn btn-accent btn-xs" id="printBtn">🖨 Imprimir / PDF</button>
+        </div>
+      </div>
+
+      <!-- Chordify-style Synced Player -->
+      <div class="player-card">
+        <div class="player-top">
+          <div class="big-chord">
+            <small>Acorde Actual</small>
+            <strong id="curChord">—</strong>
+          </div>
+          <div class="seek-wrap">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <button class="btn btn-accent btn-sm" id="playBtn" style="min-width:110px;">▶ Play</button>
+              <span class="mono" id="timeDisplay" style="font-size:13px;color:var(--muted);">0:00 / 0:00</span>
+            </div>
+            <input type="range" id="seekBar" class="seek-bar" min="0" max="1000" value="0" />
+          </div>
+          <div class="next-chord">
+            <small>Siguiente</small>
+            <strong id="nextChord">—</strong>
+          </div>
+        </div>
+
+        <div class="beat-grid" id="beatGrid"></div>
+      </div>
+
+      <!-- LaCuerda.net Chord-Over-Lyrics + Auto/Manual Lyrics Panel -->
+      <div class="sheet-grid">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;" class="no-print">
+            <strong style="font-size:14.5px;">🎸 Hoja de Acordes y Letra (estilo LaCuerda.net)</strong>
+            <span style="font-size:12px;color:var(--muted);">Clic en cualquier línea para saltar al audio</span>
+          </div>
+          <div class="sheet-box" id="sheetBox"></div>
+        </div>
+
+        <div class="card no-print" style="padding:18px;">
+          <h3 style="font-size:16px;margin-bottom:8px;">🎤 Letra Automática o Manual</h3>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+            Extrae la letra sincronizada gratis con <strong>Groq Whisper</strong> o pega tu letra abajo para ponerle los acordes encima al instante.
+          </p>
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <select id="langSelect" class="input" style="margin:0;padding:8px 10px;font-size:13px;">
+              <option value="es">Español</option>
+              <option value="en">Inglés</option>
+              <option value="auto">Auto-detectar</option>
+            </select>
+            <button id="transcribeBtn" class="btn btn-accent btn-sm" style="white-space:nowrap;">⚡ Sacar Letra IA</button>
+          </div>
+          <div id="lyricsStatus" class="status-msg" style="margin-bottom:10px;font-size:12.5px;"></div>
+
+          <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px;">O pega / edita la letra manualmente:</label>
+          <textarea id="manualLyrics" class="manual-box" placeholder="Pega aquí la letra de la canción (una frase por línea) y presiona Alinear Acordes…"></textarea>
+          <button id="alignBtn" class="btn btn-sm" style="width:100%;margin-top:8px;">✨ Alinear Acordes sobre la Letra</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 Freedom Mastering · Herramienta gratuita de Acordes y Letra</div>
+      <div><a href="/">Volver a Freedom Mastering Pro</a></div>
+    </div>
+  </footer>
+
+  <script src="/chord-engine.js"></script>
+  <script src="/acordes.js"></script>
+</body>
+</html>
