@@ -369,7 +369,7 @@ app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
                     parts = new object[]
                     {
                         new { inline_data = new { mime_type = mime, data = b64 } },
-                        new { text = $"Eres un transcriptor musical profesional (estilo LaCuerda.net y Chordify). Escucha atentamente esta canción completa {langHint}: identifica la tonalidad, el BPM, TODOS los acordes reales en cifrado americano (ej. C, G, Am, F, Dm, E7, Bm, etc.) con sus tiempos exactos en segundos, y transcribe cada línea de la letra cantada colocando los acordes entre corchetes justo antes de la sílaba donde cambia el acorde (formato ChordPro, ej. '[F]Cuando te [G]busco en mi [Am]corazón'). Devuelve SOLO un JSON válido sin markdown con este formato exacto: {{\"key\":\"C Mayor\",\"bpm\":120,\"chords\":[{{\"start\":0.0,\"end\":4.0,\"chord\":\"C\"}}],\"segments\":[{{\"start\":12.5,\"end\":16.2,\"text\":\"Cuando te busco en mi corazón\",\"chordPro\":\"[F]Cuando te [G]busco en mi [Am]corazón\"}}]}}." },
+                        new { text = $"Transcribe fielmente la letra cantada de esta canción {langHint} frase por frase con sus tiempos exactos de inicio y fin en segundos. Devuelve SOLO JSON válido sin markdown con este formato: {{\"segments\":[{{\"start\":12.5,\"end\":16.2,\"text\":\"línea cantada exacta\"}}]}}. Si es instrumental sin voz devuelve {{\"segments\":[]}}." },
                     },
                 },
             },

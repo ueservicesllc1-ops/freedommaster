@@ -341,25 +341,9 @@
       whisperWords = data.words || [];
       whisperSegments = data.segments || [];
       manualLyrics.value = (data.segments || []).map(s => (s.text || "").trim()).join("\n");
-
-      // If Gemini returned AI-heard chords, sync them directly into the Chordify beat grid too!
-      if (analysis && Array.isArray(data.chords) && data.chords.length > 0) {
-        for (const b of analysis.beats) {
-          const mid = (b.start + b.end) * 0.5;
-          const match = data.chords.find(c => mid >= c.start && mid < c.end);
-          if (match && match.chord) {
-            const p = ChordEngine.parseChordSymbol(match.chord);
-            if (p.root >= 0) { b.root = p.root; b.suffix = p.suffix; }
-          }
-        }
-        if (data.bpm && data.bpm >= 55 && data.bpm <= 200) {
-          analysis.bpm = data.bpm;
-          bpmBadge.textContent = `${analysis.bpm} BPM`;
-        }
-      }
-
+      // Keep our acoustic HPSS + 1.34 Hz DSP chords and align them precisely over Gemini's real lyric timestamps!
       renderAll();
-      lyricsStatus.textContent = `✓ Letra y acordes sincronizados con ${data.provider} (${whisperSegments.length} líneas).`;
+      lyricsStatus.textContent = `✓ Letra sincronizada con ${data.provider} (${whisperSegments.length} líneas) + acordes DSP 1.34 Hz.`;
     } catch (err) {
       try {
         await transcribeInBrowserFree();
