@@ -1,0 +1,66 @@
+<Window x:Class="FreedomMastering.App.MasterRackWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Freedom Master Bus — Manual Plugin Controls" Icon="pack://application:,,,/Assets/app.ico" Width="540" Height="460" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="#141619">
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+      <Button Content="Cancel" Margin="0,0,8,0" Click="Cancel_Click"/>
+      <Button Style="{StaticResource AccentButton}" Content="Apply &amp; Re-Master" Padding="14,7" Click="Apply_Click"/>
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <TextBlock Text="FREEDOM MASTER BUS PLUGINS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
+      <TextBlock Text="Control manual de procesadores del Master" FontSize="15" FontWeight="Bold" Margin="0,2,0,0"/>
+      <TextBlock Text="Activa, desactiva o ajusta manualmente el De-Esser, Multiband-3 y True-Peak Limiter del canal Master."
+                 FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+    </StackPanel>
+
+    <StackPanel>
+      <!-- De-Esser -->
+      <Border Background="#1D2025" BorderBrush="#353A42" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,10">
+        <StackPanel>
+          <DockPanel>
+            <CheckBox x:Name="DeEsserCheck" DockPanel.Dock="Right" Content="Activo" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+            <TextBlock Text="1. Freedom Master De-Esser (5.5–9.5 kHz)" FontSize="13" FontWeight="Bold"/>
+          </DockPanel>
+          <DockPanel Margin="0,8,0,0">
+            <TextBlock x:Name="DeEsserVal" DockPanel.Dock="Right" Text="45%" FontFamily="Consolas" Foreground="{StaticResource AccentBrush}" Width="50" TextAlignment="Right"/>
+            <TextBlock Text="Intensidad" FontSize="11" Foreground="{StaticResource MutedBrush}" Width="110" VerticalAlignment="Center"/>
+            <Slider x:Name="DeEsserSlider" Style="{StaticResource HSliderStyle}" Minimum="0" Maximum="100" ValueChanged="Val_Changed"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Multiband -->
+      <Border Background="#1D2025" BorderBrush="#353A42" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,10">
+        <StackPanel>
+          <DockPanel>
+            <CheckBox x:Name="MultibandCheck" DockPanel.Dock="Right" Content="Activo" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+            <TextBlock Text="2. Freedom Multiband-3 (LR4 140 / 3500 Hz)" FontSize="13" FontWeight="Bold"/>
+          </DockPanel>
+          <DockPanel Margin="0,8,0,0">
+            <TextBlock x:Name="MultibandVal" DockPanel.Dock="Right" Text="100%" FontFamily="Consolas" Foreground="{StaticResource AccentBrush}" Width="50" TextAlignment="Right"/>
+            <TextBlock Text="Compresión" FontSize="11" Foreground="{StaticResource MutedBrush}" Width="110" VerticalAlignment="Center"/>
+            <Slider x:Name="MultibandSlider" Style="{StaticResource HSliderStyle}" Minimum="0" Maximum="150" ValueChanged="Val_Changed"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Limiter -->
+      <Border Background="#1D2025" BorderBrush="#353A42" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,10">
+        <StackPanel>
+          <DockPanel>
+            <CheckBox x:Name="LimiterCheck" DockPanel.Dock="Right" Content="Activo" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+            <TextBlock Text="3. Freedom True-Peak Limiter (5 ms Lookahead)" FontSize="13" FontWeight="Bold"/>
+          </DockPanel>
+          <DockPanel Margin="0,8,0,0">
+            <TextBlock x:Name="CeilingVal" DockPanel.Dock="Right" Text="-1.0 dBTP" FontFamily="Consolas" Foreground="{StaticResource AccentBrush}" Width="75" TextAlignment="Right"/>
+            <TextBlock Text="Techo (Ceiling)" FontSize="11" Foreground="{StaticResource MutedBrush}" Width="110" VerticalAlignment="Center"/>
+            <Slider x:Name="CeilingSlider" Style="{StaticResource HSliderStyle}" Minimum="-3.0" Maximum="-0.1" ValueChanged="Val_Changed"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </DockPanel>
+</Window>

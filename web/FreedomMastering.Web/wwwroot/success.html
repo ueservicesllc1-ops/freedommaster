@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>¡Gracias por tu compra! — Freedom Mastering</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="/">
+        <span class="bars"><i></i><i></i><i></i><i></i><i></i></span>
+        Freedom<span>Master</span>
+      </a>
+      <nav class="nav-links">
+        <a href="/portal.html">Portal de Clientes</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section container" style="max-width:680px;">
+    <div class="price-card" style="text-align:center;">
+      <div class="badge">✓ PAGO CONFIRMADO</div>
+      <h1 style="font-size:28px;margin-bottom:10px;">Tu Licencia de Freedom Mastering Pro</h1>
+      <p style="color:var(--muted);font-size:14.5px;">
+        Guarda esta llave en un lugar seguro. Puedes activarla en hasta <strong id="maxDev">2</strong> computadoras Windows.
+      </p>
+      <div class="key-box" id="licenseKeyBox">Cargando tu llave…</div>
+      <div class="cta-row" style="margin-top:16px;">
+        <button id="copyKeyBtn" class="btn btn-accent">📋 Copiar Llave</button>
+        <a id="dlBtn" class="btn" href="/api/download/windows">⬇ Descargar Instalador Windows</a>
+      </div>
+      <div id="orderStatus" class="status-msg"></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:20px;">
+        Al abrir <strong>Freedom Mastering</strong>, ve a <em>Help → Licencia / Activar…</em> (o la ventana inicial), pega tu llave y presiona <strong>Activar</strong>.
+      </p>
+    </div>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const sid = params.get("session_id");
+    const box = document.getElementById("licenseKeyBox");
+    const status = document.getElementById("orderStatus");
+
+    async function loadOrder(attempt = 1) {
+      if (!sid) { box.textContent = "Sin ID de orden"; return; }
+      const r = await fetch(`/api/order/${encodeURIComponent(sid)}`);
+      if (!r.ok) {
+        if (attempt < 8) { status.textContent = "Confirmando pago con Stripe…"; setTimeout(() => loadOrder(attempt + 1), 1500); return; }
+        box.textContent = "Pendiente";
+        status.textContent = "El pago aún se está confirmando. Recarga esta página en unos segundos.";
+        return;
+      }
+      const data = await r.json();
+      box.textContent = data.licenseKey;
+      document.getElementById("maxDev").textContent = data.maxDevices;
+      document.getElementById("dlBtn").href = data.downloadUrl || "/api/download/windows";
+      status.textContent = `Registrada a: ${data.email} · Plan ${data.plan}`;
+    }
+
+    document.getElementById("copyKeyBtn").onclick = async () => {
+      await navigator.clipboard.writeText(box.textContent.trim());
+      status.textContent = "✓ Llave copiada al portapapeles.";
+    };
+    loadOrder();
+  </script>
+</body>
+</html>

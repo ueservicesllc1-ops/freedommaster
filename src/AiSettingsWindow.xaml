@@ -1,0 +1,58 @@
+<Window x:Class="FreedomMastering.App.AiSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI Engine Settings" Icon="pack://application:,,,/Assets/app.ico" Width="520" Height="510" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource BgBrush}">
+  <Border Background="{StaticResource MetalPanelBg}" BorderBrush="#3A414C" BorderThickness="1" CornerRadius="6" Margin="10" Padding="18">
+    <DockPanel>
+      <!-- Bottom buttons -->
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+        <Button x:Name="TestButton" Content="Test Connection" Padding="14,7" Margin="0,0,8,0" Click="Test_Click"/>
+        <Button Content="Cancel" Padding="14,7" Margin="0,0,8,0" Click="Cancel_Click"/>
+        <Button Style="{StaticResource AccentButton}" Content="Save" Width="96" Padding="14,7" Click="Save_Click"/>
+      </StackPanel>
+
+      <!-- Status / Privacy box -->
+      <Border DockPanel.Dock="Bottom" Background="{StaticResource InsetBrush}" BorderBrush="{StaticResource BorderBrushDark}"
+              BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,12,0,0" MinHeight="54">
+        <TextBlock x:Name="TestStatus" Text="Privacidad: solo se envían resúmenes numéricos de mediciones en texto; tu audio nunca sale de este equipo. La API key se cifra con Windows DPAPI."
+                   TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+      </Border>
+
+      <!-- Main form -->
+      <StackPanel>
+        <TextBlock Text="MOTOR DE ANÁLISIS E IA" Foreground="{StaticResource AccentBrush}" FontSize="11" FontWeight="Bold" Margin="0,0,0,12"/>
+
+        <TextBlock Text="Proveedor de IA" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
+        <ComboBox x:Name="ProviderBox" Height="32" SelectionChanged="Provider_Changed"/>
+
+        <DockPanel Margin="0,14,0,4">
+          <TextBlock x:Name="ModelHint" DockPanel.Dock="Right" Text="Recomendado: gpt-4o-mini" FontSize="10.5" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+          <TextBlock Text="Modelo (opcional — vacío usa el recomendado)" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+        </DockPanel>
+        <TextBox x:Name="ModelBox" Height="32" VerticalContentAlignment="Center"/>
+
+        <StackPanel x:Name="BaseUrlPanel" Margin="0,14,0,0">
+          <TextBlock Text="Base URL (OpenAI-Compatible / Ollama / LM Studio)" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
+          <TextBox x:Name="BaseUrlBox" Height="32" VerticalContentAlignment="Center"/>
+        </StackPanel>
+
+        <StackPanel x:Name="ApiKeyPanel" Margin="0,14,0,0">
+          <TextBlock Text="API Key (cifrada en Windows DPAPI, nunca en texto plano)" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Pegar" Padding="10,5" Margin="6,0,0,0" Click="PasteKey_Click" ToolTip="Pegar API key desde el portapapeles"/>
+            <ToggleButton x:Name="ShowKeyBtn" DockPanel.Dock="Right" Content="Ver" Style="{StaticResource SmallToggle}" Tag="{StaticResource AccentBrush}"
+                          Padding="10,5" Margin="6,0,0,0" Checked="ShowKey_Changed" Unchecked="ShowKey_Changed"/>
+            <Grid>
+              <PasswordBox x:Name="ApiKeyBox" Height="32" VerticalContentAlignment="Center"
+                           Background="#0E1014" Foreground="{StaticResource TextBrush}" CaretBrush="{StaticResource AccentBrush}"
+                           BorderBrush="#39404A" BorderThickness="1" Padding="8,4" PasswordChanged="ApiKeyBox_PasswordChanged"/>
+              <TextBox x:Name="ApiKeyPlainBox" Height="32" VerticalContentAlignment="Center" Visibility="Collapsed"
+                       TextChanged="ApiKeyPlainBox_TextChanged"/>
+            </Grid>
+          </DockPanel>
+        </StackPanel>
+      </StackPanel>
+    </DockPanel>
+  </Border>
+</Window>

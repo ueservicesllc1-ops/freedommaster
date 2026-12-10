@@ -1,0 +1,26 @@
+# Secrets & local runtime data (NEVER commit!)
+.env
+**/.env
+*.env.local
+web/FreedomMastering.Web/data/
+**/signing_key.json
+**/*.db
+**/*.db-shm
+**/*.db-wal
+
+# Build outputs & large binaries (exceed GitHub 100 MB limit)
+**/bin/
+**/obj/
+dist/
+.vs/
+*.user
+*.suo
+*_wpftmp.csproj
+
+# Local audio / session scratch files
+*.wav
+*.mp3
+*.aiff
+*.flac
+*.fmsession
+*.zip

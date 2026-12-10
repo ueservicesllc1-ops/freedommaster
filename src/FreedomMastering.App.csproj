@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>FreedomMastering</AssemblyName>
+    <RootNamespace>FreedomMastering.App</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Compile Remove="FreedomMastering.Domain/**/*.cs;FreedomMastering.Audio/**/*.cs;FreedomMastering.AI/**/*.cs" />
+    <ProjectReference Include="FreedomMastering.Domain/FreedomMastering.Domain.csproj" />
+    <ProjectReference Include="FreedomMastering.Audio/FreedomMastering.Audio.csproj" />
+    <ProjectReference Include="FreedomMastering.AI/FreedomMastering.AI.csproj" />
+  </ItemGroup>
+</Project>

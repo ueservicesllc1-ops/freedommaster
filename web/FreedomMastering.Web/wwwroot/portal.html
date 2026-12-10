@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Portal de Clientes — Freedom Mastering</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="/">
+        <span class="bars"><i></i><i></i><i></i><i></i><i></i></span>
+        Freedom<span>Master</span>
+      </a>
+      <nav class="nav-links">
+        <a href="/">Inicio</a>
+        <a class="btn btn-accent" href="/api/download/windows" style="padding:8px 16px;">⬇ Descargar Windows</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section container" style="max-width:680px;">
+    <div class="card">
+      <h1 style="font-size:24px;margin-bottom:8px;">Portal de Licencias y Equipos</h1>
+      <p style="color:var(--muted);font-size:14px;margin-bottom:18px;">
+        Ingresa tu llave de licencia para ver tus computadoras activas o desactivar una PC si cambiaste de equipo.
+      </p>
+      <div style="display:flex;gap:10px;">
+        <input id="keyInput" class="input" style="margin:0;font-family:Consolas,monospace;" placeholder="FM-XXXX-XXXX-XXXX-XXXX" />
+        <button id="lookupBtn" class="btn btn-accent">Consultar</button>
+      </div>
+      <div id="portalStatus" class="status-msg"></div>
+      <div id="portalResult" style="display:none;margin-top:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <strong id="pEmail"></strong>
+            <div style="font-size:12.5px;color:var(--muted);" id="pPlan"></div>
+          </div>
+          <span class="badge" style="margin:0;" id="pSeats"></span>
+        </div>
+        <div id="deviceList"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const keyInput = document.getElementById("keyInput");
+    const status = document.getElementById("portalStatus");
+    const result = document.getElementById("portalResult");
+    const list = document.getElementById("deviceList");
+
+    async function lookup() {
+      const k = keyInput.value.trim();
+      if (!k) return;
+      status.className = "status-msg";
+      status.textContent = "Consultando licencia…";
+      const r = await fetch(`/api/portal/license/${encodeURIComponent(k)}`);
+      if (!r.ok) {
+        result.style.display = "none";
+        status.className = "status-msg status-err";
+        status.textContent = "Llave no encontrada. Verifica el formato FM-XXXX-XXXX-XXXX-XXXX.";
+        return;
+      }
+      const d = await r.json();
+      status.textContent = "";
+      result.style.display = "block";
+      document.getElementById("pEmail").textContent = d.email;
+      document.getElementById("pPlan").textContent = `Plan ${d.plan} · Estado: ${d.status.toUpperCase()}`;
+      document.getElementById("pSeats").textContent = `${d.devices.length} / ${d.maxDevices} equipos activos`;
+
+      list.innerHTML = d.devices.length === 0
+        ? `<p style="color:var(--muted);font-size:13.5px;margin-top:10px;">No hay equipos activados todavía. Puedes activar esta llave en Freedom Mastering.</p>`
+        : d.devices.map(dev => `
+            <div class="device-row">
+              <div>
+                <strong>💻 ${dev.machineName}</strong>
+                <div style="font-size:12px;color:var(--muted);font-family:Consolas,monospace;">ID: ${dev.machineId.slice(0, 16)}…</div>
+              </div>
+              <button class="btn btn-danger" onclick="deactivate('${d.licenseKey}','${dev.machineId}')">Desactivar PC</button>
+            </div>`).join("");
+    }
+
+    async function deactivate(key, mid) {
+      if (!confirm("¿Desactivar esta computadora y liberar el cupo?")) return;
+      await fetch("/api/licenses/deactivate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ licenseKey: key, machineId: mid }),
+      });
+      lookup();
+    }
+
+    document.getElementById("lookupBtn").onclick = lookup;
+    keyInput.addEventListener("keydown", e => { if (e.key === "Enter") lookup(); });
+  </script>
+</body>
+</html>
