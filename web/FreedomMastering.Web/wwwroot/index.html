@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Freedom Mastering — Mezcla y Mastering Profesional con IA para Windows</title>
+  <title>Freedom Mastering — Consola Nativa de Mezcla y Mastering para Windows</title>
+  <link rel="icon" href="/favicon.ico" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -14,95 +15,236 @@
         Freedom<span>Master</span>
       </a>
       <nav class="nav-links">
-        <a href="#features">Características</a>
-        <a href="#pricing">Comprar Licencia</a>
-        <a href="/portal.html">Portal de Clientes</a>
-        <a class="btn btn-accent" href="/api/download/windows" style="padding:8px 16px;">⬇ Descargar Windows</a>
+        <a href="#showcase">Consola</a>
+        <a href="#plugins">Plugins</a>
+        <a href="#secuencias">Secuencias</a>
+        <a href="#pricing">Precios</a>
+        <a href="/portal.html">Portal Clientes</a>
+        <a class="btn btn-accent btn-sm" href="/api/download/windows">⬇ Descargar Windows</a>
       </nav>
     </div>
   </header>
 
   <main>
-    <section class="hero container">
-      <div class="badge">WINDOWS NATIVO · 0 ms TIEMPO REAL · LICENCIA PERPETUA</div>
-      <h1>Mezcla y Masteriza tus Stems con <span>Calidad de Estudio</span> en Minutos</h1>
-      <p>
-        Motor DSP nativo en tiempo real con EQ interactivo de 4 bandas, <strong>Freedom Master Tone</strong>,
-        Channel Strips <strong>Freedom Pro Series</strong> (Voces, Bajo, Batería, Guitarras), IA offline o con tu propia API Key,
-        y exportación directa en <strong>WAV 24-bit, AIFF, MP3 320 kbps y Stems ZIP alineados para secuencias</strong>.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-accent" href="#pricing">⚡ Comprar Licencia Pro</a>
-        <a class="btn" href="/api/download/windows">⬇ Descargar Instalador (Windows 64-bit)</a>
+    <!-- HERO + INTERACTIVE SCREENSHOT CAROUSEL -->
+    <section id="showcase" class="hero container">
+      <div class="hero-header">
+        <div class="eyebrow"><span class="dot"></span> WINDOWS 10 / 11 NATIVO · MOTOR DSP 0 ms</div>
+        <h1>Mezcla y Masteriza tus Stems con <span>Precisión de Estudio</span></h1>
+        <p>
+          Arrastra tus pistas, escucha en tiempo real sin latencia, ajusta con el rack analógico
+          <strong>Freedom Pro Series</strong> o deja que el motor IA mezcle y masterice según tu género.
+          Exporta el Master final o los <strong>Stems ZIP alineados para secuencias en vivo</strong>.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-accent" href="#pricing">Ver Planes desde $5.99 / mes</a>
+          <a class="btn" href="/api/download/windows">⬇ Descargar Instalador (43 MB)</a>
+        </div>
+        <div class="hero-meta">Procesamiento 100% local en tu PC · Activación instantánea para hasta 2 computadoras</div>
       </div>
-      <div class="sub-note">Windows 10 / 11 (64-bit) · Funciona 100% en tu PC · Activación instantánea para hasta 2 equipos</div>
+
+      <!-- Interactive Hardware Showcase Carousel -->
+      <div class="carousel-shell" id="heroCarousel">
+        <div class="carousel-topbar">
+          <div class="win-dots"><span></span><span></span><span></span></div>
+          <div class="carousel-tabs" role="tablist">
+            <button class="c-tab active" data-slide="0">01 Consola Master</button>
+            <button class="c-tab" data-slide="1">02 App en Windows</button>
+            <button class="c-tab" data-slide="2">03 Master Tone</button>
+            <button class="c-tab" data-slide="3">04 Pro Channel Strips</button>
+          </div>
+        </div>
+
+        <div class="carousel-viewport">
+          <button class="c-arrow c-prev" id="cPrev" aria-label="Anterior">‹</button>
+          <button class="c-arrow c-next" id="cNext" aria-label="Siguiente">›</button>
+
+          <div class="carousel-slide cover active"
+               data-title="Consola de Mezcla y Mastering en Tiempo Real"
+               data-desc="EQ interactivo de 4 bandas, medidor LUFS BS.1770-4, correlación estéreo, VU analógico y comparación A/M/B igualada en volumen.">
+            <img src="/img/screen-studio-hero.jpg" alt="Freedom Mastering consola de estudio" />
+          </div>
+
+          <div class="carousel-slide"
+               data-title="Interfaz Nativa en Windows — Auto-Guardado y Stems ZIP"
+               data-desc="Faders fluidos, pan, anchura estéreo, botones Solo/Mute en 0 ms, botón rápido Guardar y exportación de Stems ZIP para secuencias.">
+            <img src="/img/screen-console-live.png" alt="Captura real de Freedom Mastering en Windows" />
+          </div>
+
+          <div class="carousel-slide"
+               data-title="Freedom Master Tone — Bus Analógico de Mastering"
+               data-desc="6 perillas calibradas (Sensitivity, Output, Lows, Mids, Highs, Compress) + 6 voicings (MASTER, WARM, PUNCH, AIR, GLUE, CLEAN).">
+            <img src="/img/screen-master-tone.png" alt="Freedom Master Tone bus processor" />
+          </div>
+
+          <div class="carousel-slide"
+               data-title="Freedom Pro Series — Channel Strips por Instrumento"
+               data-desc="Módulos dedicados para Voces (VX-Pro), Bajo (B-Fat), Batería (DRM-Slam) y Guitarras (GT-Tone) en tiempo real.">
+            <img src="/img/screen-pro-strip.png" alt="Freedom DRM-Slam Channel Strip" />
+          </div>
+        </div>
+
+        <div class="carousel-caption">
+          <div>
+            <strong id="cTitle">Consola de Mezcla y Mastering en Tiempo Real</strong>
+            <p id="cDesc">EQ interactivo de 4 bandas, medidor LUFS BS.1770-4, correlación estéreo, VU analógico y comparación A/M/B igualada en volumen.</p>
+          </div>
+          <div class="c-progress" id="cDots">
+            <span class="c-dot active" data-slide="0"></span>
+            <span class="c-dot" data-slide="1"></span>
+            <span class="c-dot" data-slide="2"></span>
+            <span class="c-dot" data-slide="3"></span>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section id="features" class="section container">
-      <h2 class="section-title">Todo un Estudio de Mastering en tu PC</h2>
-      <p class="section-sub">Sin suscripciones mensuales ni subir tus canciones a la nube.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>⚡ AI Mix &amp; Master + Modo Manual</h3>
-          <p>Detección inteligente de stems, desenmascaramiento espectral, Vocal Rider y mastering por perfil (Rock, Pop, Acoustic, Club, Vocal-Forward) o control 100% manual.</p>
+    <!-- TECHNICAL TELEMETRY STRIP -->
+    <div class="specs-strip">
+      <div class="container specs-grid">
+        <div class="spec-item"><strong>0 ms LIVE BUS</strong><span>Mezcla y Master sin latencia</span></div>
+        <div class="spec-item"><strong>BS.1770-4 LUFS</strong><span>Medición broadcast + 4× True Peak</span></div>
+        <div class="spec-item"><strong>24 / 32-BIT WAV</strong><span>AIFF, MP3 320 kbps y Stems ZIP</span></div>
+        <div class="spec-item"><strong>100% EN TU PC</strong><span>Tus pistas nunca se suben a la nube</span></div>
+        <div class="spec-item"><strong>HASTA 2 EQUIPOS</strong><span>Licencia con cambio libre de PC</span></div>
+      </div>
+    </div>
+
+    <!-- DEEP-DIVE SHOWCASE ROWS -->
+    <section id="plugins" class="section container">
+      <div class="section-head">
+        <h2>Control Manual Total o Automatización con IA</h2>
+        <p>Diseñado para sonar como hardware real de estudio, sin menús confusos ni renders eternos.</p>
+      </div>
+
+      <!-- Row 1: Master Tone -->
+      <div class="feature-row">
+        <div class="feature-media">
+          <img src="/img/screen-master-tone.png" alt="Freedom Master Tone" />
         </div>
-        <div class="card">
-          <h3>🎛 Freedom Pro Series (0 ms en vivo)</h3>
-          <p>Channel Strips dedicados por instrumento (VX-Pro, B-Fat, DRM-Slam, GT-Tone) y bus Master Tone con 6 voicings analógicos y medidores VU / LUFS / Correlación.</p>
+        <div class="feature-copy">
+          <div class="feature-kicker">MASTER BUS · 0 ms</div>
+          <h3>Freedom Master Tone + Cadena de Mastering Real</h3>
+          <p>
+            Arranca apagado por defecto para que escuches tus stems tal cual son. Enciéndelo para moldear el
+            carácter analógico al instante o pulsa <strong>AI MIX &amp; MASTER</strong> para que el motor ajuste todo según tu género.
+          </p>
+          <ul class="bullet-list">
+            <li>6 voicings calibrados: <strong>MASTER, WARM, PUNCH, AIR, GLUE y CLEAN</strong>.</li>
+            <li>EQ paramétrico interactivo de 4 bandas, De-Esser, Multibanda Linkwitz-Riley de 3 bandas y Limitador True-Peak con lookahead.</li>
+            <li>Match Reference Track: carga una canción comercial de referencia y empareja el balance tonal en 10 bandas ISO.</li>
+          </ul>
         </div>
-        <div class="card">
-          <h3>📦 Stems ZIP para Secuencias</h3>
-          <p>Exporta cada pista individualmente con su volumen, paneo y correcciones exactas en WAV 24-bit alineados al sample dentro de un ZIP listo para Ableton, Playback o Prime.</p>
+      </div>
+
+      <!-- Row 2: Channel Strips -->
+      <div class="feature-row reverse">
+        <div class="feature-media">
+          <img src="/img/screen-pro-strip.png" alt="Freedom Pro Series Channel Strip" />
         </div>
-        <div class="card">
-          <h3>🔐 Licencia Segura (Hasta 2 PCs)</h3>
-          <p>Al comprar recibes una llave única vinculada a tu hardware (firma ECDSA P-256). Trabaja sin internet hasta 30 días y gestiona tus equipos en el Portal de Clientes.</p>
+        <div class="feature-copy">
+          <div class="feature-kicker">FREEDOM PRO SERIES · POR CANAL</div>
+          <h3>Channel Strips Dedicados para Cada Instrumento</h3>
+          <p>
+            Cada stem cuenta con su propio rack en vivo sin latencia, con perillas físicas que responden al instante
+            mientras escuchas en Solo o dentro de la mezcla completa.
+          </p>
+          <ul class="bullet-list">
+            <li><strong>VX-Pro (Voces):</strong> 3 contornos vocales, compresión/aire, micro-doubler, delay y reverb de estudio.</li>
+            <li><strong>DRM-Slam (Batería):</strong> modos KICK, SNARE, HI-HAT, TOMS, OVERHEADS y ROOM con moldeador de transitorios.</li>
+            <li><strong>B-Fat (Bajo) y GT-Tone (Guitarras):</strong> excitador sub-armónico, cuerpo analógico, chorus y flanger.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Row 3: Stems ZIP para Secuencias -->
+      <div id="secuencias" class="feature-row" style="margin-bottom:0;">
+        <div class="feature-media">
+          <img src="/img/screen-console-live.png" alt="Exportación de Stems ZIP y consola en vivo" />
+        </div>
+        <div class="feature-copy">
+          <div class="feature-kicker">PRODUCTORES · IGLESIAS · SHOWS EN VIVO</div>
+          <h3>Exporta Stems Mezclados en ZIP Listos para Secuencia</h3>
+          <p>
+            ¿Usas Ableton Live, Playback, Prime o Studio One en vivo? Exporta todas tus pistas en un solo
+            archivo <strong>.ZIP</strong> con el volumen exacto, paneo y correcciones de tu mezcla ya aplicados.
+          </p>
+          <ul class="bullet-list">
+            <li>Todos los stems en <strong>WAV 24-bit / 48 kHz</strong> alineados exactamente al mismo sample (0:00).</li>
+            <li>Incluye reporte <code>00_Secuencia_Info.txt</code> con faders, paneo, LUFS y True Peak por pista.</li>
+            <li>Auto-guardado cada 15 segundos y menú de <strong>Últimas sesiones abiertas</strong> para nunca perder tu trabajo.</li>
+          </ul>
         </div>
       </div>
     </section>
 
+    <!-- 3-STEP WORKFLOW -->
+    <section class="section container" style="padding-top:20px;">
+      <div class="section-head">
+        <h2>De Stems Crudos a Master Listo en 3 Pasos</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">PASO 01</div>
+          <h4>Arrastra tus Stems o Mezcla Estéreo</h4>
+          <p>Soporta WAV, AIFF, FLAC, MP3 y M4A. Detecta automáticamente el rol de cada pista (Drums, Bass, Vocals, Guitars, Keys, Synth).</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">PASO 02</div>
+          <h4>Mezcla Manual o con 1 Clic de IA</h4>
+          <p>Ajusta faders, EQ y Channel Strips a oído, o presiona <strong>AI MIX &amp; MASTER</strong> eligiendo perfil y objetivo LUFS (−14, −9, −16, −23).</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">PASO 03</div>
+          <h4>Exporta Exactamente lo que Escuchas</h4>
+          <p>Paridad exacta bit-a-bit entre tu monitoreo y el archivo final: WAV 24/32-bit, AIFF, MP3 320 kbps o Stems ZIP para secuencia.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
     <section id="pricing" class="section container">
-      <h2 class="section-title">Elige tu Plan Freedom Mastering Pro</h2>
-      <p class="section-sub">Pago seguro con Stripe · Entrega automática de tu llave única al instante · Hasta 2 PCs</p>
+      <div class="section-head">
+        <h2>Elige tu Plan Freedom Mastering Pro</h2>
+        <p>Pago seguro con Stripe · Recibe tu llave única al instante y actívala hasta en 2 computadoras.</p>
+      </div>
       <div class="pricing-wrap">
         <div style="max-width:440px;margin:0 auto 10px;">
           <input id="buyerEmail" class="input" type="email" placeholder="Tu correo electrónico (para registrar tu licencia)" required />
         </div>
         <div class="pricing-grid">
-          <!-- Plan Mensual -->
           <div class="price-card">
-            <div class="badge" style="background:rgba(154,164,181,0.14);border-color:var(--border);color:var(--muted);">FLEXIBLE · CANCELA CUANDO QUIERAS</div>
+            <div class="badge" style="background:rgba(143,155,176,0.12);border-color:var(--border-hi);color:var(--muted);">FLEXIBLE · CANCELA CUANDO QUIERAS</div>
             <div class="price-top">
               <div>
                 <strong style="font-size:20px;">Plan Mensual</strong>
-                <div style="font-size:13px;color:var(--muted);">Windows 10 / 11 (x64)</div>
+                <div style="font-size:13px;color:var(--muted);">Windows 10 / 11 (64-bit)</div>
               </div>
               <div class="price-amount">$5.99 <small>/ mes</small></div>
             </div>
             <ul class="check-list">
               <li>Llave única activable en hasta <strong>2 computadoras</strong></li>
               <li>Exportación ilimitada WAV 24/32-bit, AIFF, MP3 y Stems ZIP</li>
-              <li>Motor IA offline + tu propia API Key (OpenAI / Claude / Gemini)</li>
-              <li>Todas las actualizaciones incluidas mientras estés activo</li>
+              <li>Todos los plugins Freedom Pro Series y Master Tone</li>
+              <li>Motor IA offline + soporte para tu propia API Key</li>
             </ul>
             <button class="btn buy-plan-btn" data-plan="monthly" style="width:100%;">🔒 Suscribirme Mensual ($5.99/mes)</button>
           </div>
 
-          <!-- Plan Anual -->
           <div class="price-card featured">
             <div class="badge">★ MÁS POPULAR · AHORRA 30%</div>
             <div class="price-top">
               <div>
                 <strong style="font-size:20px;">Plan Anual</strong>
-                <div style="font-size:13px;color:var(--muted);">Equivale a $4.16 USD / mes</div>
+                <div style="font-size:13px;color:var(--muted);">Solo $4.16 USD / mes</div>
               </div>
               <div class="price-amount">$49.99 <small>/ año</small></div>
             </div>
             <ul class="check-list">
               <li>Llave única activable en hasta <strong>2 computadoras</strong></li>
-              <li>Desactivación y cambio de PC desde el Portal de Clientes</li>
+              <li>Cambio y desactivación de PC desde el Portal de Clientes</li>
               <li>Exportación ilimitada WAV 24/32-bit, AIFF, MP3 y Stems ZIP</li>
-              <li>Motor IA offline + soporte para tu propia API Key + soporte prioritario</li>
+              <li>Todas las actualizaciones + soporte prioritario</li>
             </ul>
             <button class="btn btn-accent buy-plan-btn" data-plan="annual" style="width:100%;">⚡ Suscribirme Anual ($49.99/año)</button>
           </div>
@@ -110,13 +252,44 @@
         <div id="checkoutStatus" class="status-msg" style="text-align:center;"></div>
       </div>
     </section>
+
+    <!-- FAQ -->
+    <section class="section container" style="padding-top:16px;">
+      <div class="section-head">
+        <h2>Preguntas Frecuentes</h2>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary>¿Necesito internet para mezclar o masterizar?</summary>
+          <p>No. Todo el motor de audio, plugins y el motor IA integrado corren 100% en tu computadora. Solo necesitas conexión una vez para activar tu llave, y luego puedes trabajar sin internet hasta 30 días seguidos.</p>
+        </details>
+        <details>
+          <summary>¿En cuántas computadoras puedo usar mi licencia?</summary>
+          <p>Cada licencia permite activar hasta 2 computadoras Windows simultáneamente (por ejemplo, tu PC de estudio y tu laptop en vivo). Si cambias de equipo, puedes desactivar la PC anterior desde la app o en el Portal de Clientes.</p>
+        </details>
+        <details>
+          <summary>¿Los Stems ZIP sirven para Ableton Live, Playback o Prime?</summary>
+          <p>Sí. Cada stem se exporta en WAV 24-bit / 48 kHz con la misma duración exacta al sample y con su volumen, paneo y correcciones ya aplicados. Solo los arrastras a 0:00 con los faders en 0 dB.</p>
+        </details>
+        <details>
+          <summary>¿Cómo recibo mi llave después de pagar?</summary>
+          <p>Al completar el pago seguro con Stripe, el sistema genera automáticamente tu llave única (<code>FM-XXXX-XXXX-XXXX-XXXX</code>) y te la muestra de inmediato en pantalla junto al enlace de descarga del instalador.</p>
+        </details>
+      </div>
+    </section>
   </main>
 
   <footer>
-    <div class="container">
-      © 2026 Freedom Mastering · Procesamiento de audio 100% local · <a href="/portal.html">Gestionar mi licencia</a>
+    <div class="container footer-inner">
+      <div>© 2026 Freedom Mastering · Software nativo para Windows</div>
+      <div style="display:flex;gap:20px;">
+        <a href="/api/download/windows">Descargar Windows</a>
+        <a href="/portal.html">Portal de Licencias</a>
+        <a href="#pricing">Precios</a>
+      </div>
     </div>
   </footer>
+
   <script src="/app.js"></script>
 </body>
 </html>
