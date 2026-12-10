@@ -49,7 +49,7 @@ public static class LicenseManager
     public const string EmbeddedPublicKeyBase64 =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkWAPHiwYGkiKV4p/jM85zgdwEbR2kP5p0NR0ZT/GzaDmbvk4G+4Dl9kpf6yt/lS/4n67PUHEoo9SYb2+WeiZKw==";
 
-    public const string DefaultServerUrl = "http://localhost:5180";
+    public const string DefaultServerUrl = "https://freedommaster-production.up.railway.app";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
