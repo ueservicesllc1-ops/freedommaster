@@ -255,7 +255,70 @@
     lyricsStatus.textContent = "✓ Acordes alineados encima de tu letra.";
   });
 
-  // Free Groq Whisper Transcription
+  let localWhisperPipe = null;
+
+  function resampleMono16k(audioBuffer) {
+    const len = audioBuffer.length;
+    const chs = audioBuffer.numberOfChannels;
+    const mono = new Float32Array(len);
+    for (let c = 0; c < chs; c++) {
+      const d = audioBuffer.getChannelData(c);
+      const sc = 1 / chs;
+      for (let i = 0; i < len; i++) mono[i] += d[i] * sc;
+    }
+    const targetSr = 16000;
+    const ratio = audioBuffer.sampleRate / targetSr;
+    const outLen = Math.floor(len / ratio);
+    const out = new Float32Array(outLen);
+    for (let i = 0; i < outLen; i++) out[i] = mono[Math.floor(i * ratio)];
+    return out;
+  }
+
+  async function transcribeInBrowserFree() {
+    lyricsStatus.className = "status-msg";
+    lyricsStatus.textContent = "Cargando Whisper gratis en tu navegador (primera vez ~40 MB, luego queda en caché)…";
+    const { pipeline } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0");
+    if (!localWhisperPipe) {
+      localWhisperPipe = await pipeline("automatic-speech-recognition", "onnx-community/whisper-tiny", {
+        dtype: "q8",
+        progress_callback: p => {
+          if (p.status === "progress" && p.progress) {
+            lyricsStatus.textContent = `Descargando modelo Whisper gratis (${Math.round(p.progress)}%)…`;
+          }
+        },
+      });
+    }
+    lyricsStatus.textContent = "Transcribiendo letra en tu PC (100% gratis, sin servidor)…";
+    const pcm16k = resampleMono16k(decodedBuffer);
+    const langMap = { es: "spanish", en: "english" };
+    const opts = {
+      chunk_length_s: 30,
+      stride_length_s: 5,
+      return_timestamps: true,
+      task: "transcribe",
+    };
+    if (langMap[langSelect.value]) opts.language = langMap[langSelect.value];
+
+    const out = await localWhisperPipe(pcm16k, opts);
+    const chunks = out.chunks || [];
+    whisperWords = [];
+    whisperSegments = chunks
+      .filter(c => c.text && c.text.trim())
+      .map(c => ({
+        text: c.text.trim(),
+        start: Array.isArray(c.timestamp) && typeof c.timestamp[0] === "number" ? c.timestamp[0] : 0,
+        end: Array.isArray(c.timestamp) && typeof c.timestamp[1] === "number" ? c.timestamp[1] : (analysis?.duration || 0),
+      }));
+
+    if (whisperSegments.length === 0 && out.text) {
+      whisperSegments = [{ text: out.text.trim(), start: 0, end: analysis?.duration || 0 }];
+    }
+    manualLyrics.value = whisperSegments.map(s => s.text).join("\n");
+    renderSheet();
+    lyricsStatus.textContent = `✓ Letra extraída gratis con Whisper local (${whisperSegments.length} líneas).`;
+  }
+
+  // Automatic Lyrics: uses Server API if active, otherwise falls back to 100% FREE in-browser Whisper!
   transcribeBtn.addEventListener("click", async () => {
     if (!decodedBuffer) return;
     transcribeBtn.disabled = true;
@@ -269,12 +332,11 @@
 
       const res = await fetch("/api/chords/transcribe", { method: "POST", body: fd });
       const data = await res.json();
-      if (!data.configured) {
-        lyricsStatus.className = "status-msg status-err";
-        lyricsStatus.textContent = data.error;
+      if (!data.configured || !res.ok) {
+        // Automatic 100% free browser fallback — zero API keys, zero credits needed!
+        await transcribeInBrowserFree();
         return;
       }
-      if (!res.ok) throw new Error(data.error || "Error al transcribir");
 
       whisperWords = data.words || [];
       whisperSegments = data.segments || [];
@@ -282,8 +344,12 @@
       renderSheet();
       lyricsStatus.textContent = `✓ Letra sincronizada con ${data.provider} (${whisperSegments.length} líneas).`;
     } catch (err) {
-      lyricsStatus.className = "status-msg status-err";
-      lyricsStatus.textContent = err.message;
+      try {
+        await transcribeInBrowserFree();
+      } catch (err2) {
+        lyricsStatus.className = "status-msg status-err";
+        lyricsStatus.textContent = `No se pudo transcribir: ${err2.message || err.message}`;
+      }
     } finally {
       transcribeBtn.disabled = false;
     }
