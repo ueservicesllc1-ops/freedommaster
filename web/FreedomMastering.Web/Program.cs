@@ -377,14 +377,25 @@ app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
         };
 
         using var gHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
-        var isVertexExpress = geminiKey.StartsWith("AQ.", StringComparison.OrdinalIgnoreCase);
+        var cleanKey = geminiKey.Trim();
+        var isVertexExpress = cleanKey.StartsWith("AQ.", StringComparison.OrdinalIgnoreCase);
         var url = isVertexExpress
-            ? $"https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(geminiKey)}"
-            : $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(geminiKey)}";
-        using var gRes = await gHttp.PostAsync(url, new StringContent(JsonSerializer.Serialize(geminiBody), System.Text.Encoding.UTF8, "application/json"));
+            ? $"https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(cleanKey)}"
+            : $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(cleanKey)}";
+        using var gReq = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(geminiBody), System.Text.Encoding.UTF8, "application/json"),
+        };
+        gReq.Headers.Add("x-goog-api-key", cleanKey);
+        using var gRes = await gHttp.SendAsync(gReq);
         var gText = await gRes.Content.ReadAsStringAsync();
         if (!gRes.IsSuccessStatusCode)
-            return Results.Json(new { configured = true, error = $"Error de Gemini ({(int)gRes.StatusCode}): {gText}" }, statusCode: 502);
+        {
+            var hint = (int)gRes.StatusCode == 401
+                ? "Clave GEMINI_API_KEY inválida (401). Pégala en Railway usando el botón 'Copiar clave' de Google AI Studio (aistudio.google.com/apikey)."
+                : $"Error de Gemini ({(int)gRes.StatusCode}): {gText}";
+            return Results.Json(new { configured = true, error = hint }, statusCode: 502);
+        }
 
         using var gDoc = JsonDocument.Parse(gText);
         var rawJson = gDoc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString() ?? "{}";

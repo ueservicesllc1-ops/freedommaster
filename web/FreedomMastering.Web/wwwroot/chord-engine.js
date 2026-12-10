@@ -85,11 +85,11 @@ window.ChordEngine = (() => {
     return mono;
   }
 
-  function estimateBpm(mono, sr) {
-    // Compute RMS energy envelope at ~86 Hz (hop 512 samples)
+  function estimateTempoAndPhase(mono, sr) {
+    // Compute RMS onset-flux envelope at ~86 Hz (hop 512 samples)
     const hop = 512;
     const frames = Math.floor(mono.length / hop);
-    if (frames < 100) return 120;
+    if (frames < 100) return { bpm: 120, beatOffsetSec: 0 };
     const env = new Float32Array(frames);
     let prev = 0;
     for (let f = 0; f < frames; f++) {
@@ -100,7 +100,6 @@ window.ChordEngine = (() => {
         sum += v * v;
       }
       const rms = Math.sqrt(sum / hop);
-      // Half-wave rectified onset flux
       env[f] = Math.max(0, rms - prev);
       prev = rms;
     }
@@ -111,21 +110,36 @@ window.ChordEngine = (() => {
     let bestLag = Math.round(envRate * 60 / 120);
     let bestScore = -1;
 
-    const maxFrames = Math.min(frames, Math.floor(envRate * 90)); // analyze up to 90s for speed
+    const maxFrames = Math.min(frames, Math.floor(envRate * 90));
     for (let lag = minLag; lag <= maxLag; lag++) {
       let sum = 0;
       for (let i = 0; i < maxFrames - lag; i++) sum += env[i] * env[i + lag];
-      // Slight perceptual preference around 90..145 BPM
       const bpm = 60 * envRate / lag;
-      const prior = 1.0 - 0.12 * Math.abs((bpm - 115) / 60);
+      const prior = 1.0 - 0.10 * Math.abs((bpm - 115) / 60);
       const score = sum * prior;
       if (score > bestScore) { bestScore = score; bestLag = lag; }
     }
 
     let bpm = 60 * envRate / bestLag;
-    while (bpm < 72) bpm *= 2;
+    while (bpm < 68) bpm *= 2;
     while (bpm > 168) bpm /= 2;
-    return Math.round(bpm);
+    bpm = Math.round(bpm);
+
+    // Find exact Beat-1 phase offset (aligns beat grid to real drum/transient hits!)
+    const beatFrames = (60 / bpm) * envRate;
+    let bestPhase = 0, bestPhaseScore = -1;
+    const phaseSteps = Math.max(10, Math.floor(beatFrames));
+    for (let p = 0; p < phaseSteps; p++) {
+      let s = 0;
+      for (let k = 0; ; k++) {
+        const idx = Math.round(p + k * beatFrames);
+        if (idx >= maxFrames) break;
+        s += env[idx];
+      }
+      if (s > bestPhaseScore) { bestPhaseScore = s; bestPhase = p; }
+    }
+    const beatOffsetSec = bestPhase / envRate;
+    return { bpm, beatOffsetSec };
   }
 
   function detectKey(globalChroma) {
@@ -161,17 +175,18 @@ window.ChordEngine = (() => {
     return `${names[r]} ${keyObj.mode}`;
   }
 
-  async function analyzeAudioBuffer(audioBuffer, onProgress) {
+  async function analyzeAudioBuffer(audioBuffer, onProgress, customBpm = null, customOffsetSec = 0) {
     const sr = audioBuffer.sampleRate;
     const duration = audioBuffer.duration;
     const mono = mixToMono(audioBuffer);
-    if (onProgress) onProgress(15, "Detectando BPM y pulso…");
+    if (onProgress) onProgress(15, "Detectando BPM y alineando el pulso real…");
 
-    const bpm = estimateBpm(mono, sr);
+    const detected = estimateTempoAndPhase(mono, sr);
+    const bpm = customBpm || detected.bpm;
     const beatSec = 60 / bpm;
-    // Analyze every 2 beats (half-bar) for clean musical chord changes
-    const stepSec = Math.max(0.45, Math.min(1.5, beatSec * 2));
-    const numSteps = Math.max(1, Math.floor(duration / stepSec));
+    const startOffset = Math.max(0, detected.beatOffsetSec + customOffsetSec);
+    // 1 exact beat per cell (beats 1, 2, 3, 4) locked to the real drum/transient phase!
+    const numSteps = Math.max(1, Math.floor((duration - startOffset) / beatSec));
 
     const fftSize = 4096;
     const hann = new Float64Array(fftSize);
@@ -182,7 +197,7 @@ window.ChordEngine = (() => {
     const globalChroma = new Float64Array(12);
     const stepChromas = [];
 
-    const minBin = Math.max(1, Math.floor(65 * fftSize / sr));
+    const minBin = Math.max(1, Math.floor(55 * fftSize / sr));
     const maxBin = Math.min(fftSize / 2 - 1, Math.ceil(2093 * fftSize / sr));
     const binToPc = new Int8Array(maxBin + 1);
     const binWeight = new Float32Array(maxBin + 1);
@@ -190,20 +205,20 @@ window.ChordEngine = (() => {
       const freq = b * sr / fftSize;
       const midi = 69 + 12 * Math.log2(freq / 440);
       binToPc[b] = ((Math.round(midi) % 12) + 12) % 12;
-      // Emphasize fundamental harmony band (110 Hz – 1200 Hz)
-      binWeight[b] = freq < 120 ? 0.85 : (freq > 1200 ? 0.65 : 1.0);
+      // Weight bass root (60-200 Hz) + harmony midrange (200-1100 Hz)
+      binWeight[b] = freq < 200 ? 1.15 : (freq > 1100 ? 0.55 : 1.0);
     }
 
     for (let s = 0; s < numSteps; s++) {
-      const tStart = s * stepSec;
-      const centerSample = Math.floor((tStart + stepSec * 0.5) * sr);
+      const tStart = startOffset + s * beatSec;
+      const tEnd = Math.min(duration, tStart + beatSec);
       const chroma = new Float64Array(12);
 
-      // Average 3 FFT windows inside each step for stability
-      const offsets = [-fftSize * 0.5, 0, fftSize * 0.5];
+      // Strictly sample INSIDE the current beat [18% .. 76%] so the NEXT beat NEVER bleeds backward!
+      const samplePoints = [tStart + beatSec * 0.28, tStart + beatSec * 0.56];
       let energy = 0;
-      for (const off of offsets) {
-        const start = Math.floor(centerSample + off - fftSize / 2);
+      for (const tp of samplePoints) {
+        const start = Math.floor(tp * sr - fftSize / 2);
         if (start < 0 || start + fftSize >= mono.length) continue;
         for (let i = 0; i < fftSize; i++) {
           const v = mono[start + i] * hann[i];
@@ -222,25 +237,27 @@ window.ChordEngine = (() => {
       norm = Math.sqrt(norm);
       if (norm > 1e-6) for (let p = 0; p < 12; p++) chroma[p] /= norm;
 
-      stepChromas.push({ start: tStart, end: Math.min(duration, tStart + stepSec), chroma, silent: energy < 0.02 });
-      if (onProgress && s % 12 === 0) {
-        onProgress(20 + Math.round(65 * s / numSteps), `Analizando armonía (${Math.round(100 * s / numSteps)}%)…`);
+      stepChromas.push({ start: tStart, end: tEnd, beatInBar: (s % 4) + 1, chroma, silent: energy < 0.015 });
+      if (onProgress && s % 24 === 0) {
+        onProgress(20 + Math.round(65 * s / numSteps), `Analizando armonía por pulso (${Math.round(100 * s / numSteps)}%)…`);
         await new Promise(r => setTimeout(r, 0));
       }
     }
 
-    if (onProgress) onProgress(88, "Suavizando progresión de acordes (Viterbi)…");
+    if (onProgress) onProgress(88, "Cuadrando cambios de acorde en compases (1-2-3-4)…");
     const key = detectKey(globalChroma);
 
-    // Viterbi decoding over 84 chord templates with self-transition bonus
+    // Bar-aware Viterbi decoding: favors chord changes on Beat 1 & Beat 3, resists early jumps on Beat 2 & Beat 4!
     const T = stepChromas.length;
     const K = TEMPLATES.length;
     const dp = Array.from({ length: T }, () => new Float64Array(K));
     const back = Array.from({ length: T }, () => new Int16Array(K));
-    const STAY_BONUS = 0.22; // Prevents jittery false chord jumps
 
     for (let t = 0; t < T; t++) {
       const ch = stepChromas[t].chroma;
+      const beatNum = stepChromas[t].beatInBar; // 1, 2, 3, 4
+      // Stronger stay-bonus on weak beats (2 & 4) so chords change RIGHT on beats 1 and 3!
+      const stayBonus = beatNum === 1 ? 0.16 : (beatNum === 3 ? 0.24 : 0.42);
       for (let k = 0; k < K; k++) {
         const tpl = TEMPLATES[k];
         let dot = 0;
@@ -252,7 +269,7 @@ window.ChordEngine = (() => {
         } else {
           let bestPrev = 0, bestVal = -1e9;
           for (let pk = 0; pk < K; pk++) {
-            const val = dp[t - 1][pk] + (pk === k ? STAY_BONUS : 0);
+            const val = dp[t - 1][pk] + (pk === k ? stayBonus : 0);
             if (val > bestVal) { bestVal = val; bestPrev = pk; }
           }
           dp[t][k] = bestVal + emit;
@@ -267,12 +284,12 @@ window.ChordEngine = (() => {
     path[T - 1] = bestLast;
     for (let t = T - 2; t >= 0; t--) path[t] = back[t + 1][path[t + 1]];
 
-    // Build timeline beats (for Chordify grid) & merged chord events
     const beats = stepChromas.map((sc, i) => {
       const tpl = TEMPLATES[path[i]];
       return {
         start: sc.start,
         end: sc.end,
+        beatInBar: sc.beatInBar,
         root: sc.silent ? -1 : tpl.root,
         suffix: sc.silent ? "" : tpl.suffix,
       };
@@ -288,8 +305,8 @@ window.ChordEngine = (() => {
       }
     }
 
-    if (onProgress) onProgress(100, "Análisis armónico listo.");
-    return { bpm, duration, key, beats, events };
+    if (onProgress) onProgress(100, "Análisis armónico cuadrado al pulso.");
+    return { bpm, beatOffsetSec: startOffset, duration, key, beats, events };
   }
 
   function chordAtTime(beats, t) {

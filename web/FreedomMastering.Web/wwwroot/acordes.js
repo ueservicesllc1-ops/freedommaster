@@ -35,6 +35,8 @@
   let transpose = 0;
   let notation = "en"; // "en" (C, G) or "es" (Do, Sol)
   let currentFileName = "";
+  let customBpm = null;
+  let customOffsetSec = 0;
   let rafId = null;
 
   function setProgress(pct, msg) {
@@ -50,6 +52,8 @@
     whisperWords = null;
     whisperSegments = null;
     transpose = 0;
+    customBpm = null;
+    customOffsetSec = 0;
     lyricsStatus.textContent = "";
 
     if (audioUrl) URL.revokeObjectURL(audioUrl);
@@ -90,7 +94,9 @@
       cell.className = "beat-cell";
       cell.dataset.idx = String(i);
       const label = ChordEngine.formatChord(b.root, b.suffix, transpose, notation);
-      cell.innerHTML = `${label}<small>${ChordEngine.formatTime(b.start)}</small>`;
+      const isDownbeat = b.beatInBar === 1;
+      if (isDownbeat) cell.style.borderLeft = "3px solid var(--accent)";
+      cell.innerHTML = `${label}<small>${b.beatInBar || 1} · ${ChordEngine.formatTime(b.start)}</small>`;
       cell.onclick = () => {
         audio.currentTime = b.start;
         if (audio.paused) { audio.play(); playBtn.textContent = "❚❚ Pause"; }
@@ -215,6 +221,18 @@
   document.getElementById("trDown").addEventListener("click", () => { transpose = Math.max(-6, transpose - 1); renderAll(); });
   document.getElementById("trUp").addEventListener("click", () => { transpose = Math.min(6, transpose + 1); renderAll(); });
   notationBtn.addEventListener("click", () => { notation = notation === "en" ? "es" : "en"; renderAll(); });
+
+  async function reanalyzeGrid() {
+    if (!decodedBuffer) return;
+    analysis = await ChordEngine.analyzeAudioBuffer(decodedBuffer, (p, m) => setProgress(p, m), customBpm, customOffsetSec);
+    bpmBadge.textContent = `${analysis.bpm} BPM`;
+    renderAll();
+    setProgress(100, `✓ Grilla re-cuadrada (${analysis.bpm} BPM, ajuste ${Math.round(customOffsetSec * 1000)} ms).`);
+  }
+  document.getElementById("bpmHalf").addEventListener("click", () => { if (!analysis) return; customBpm = Math.max(55, Math.round(analysis.bpm / 2)); reanalyzeGrid(); });
+  document.getElementById("bpmDouble").addEventListener("click", () => { if (!analysis) return; customBpm = Math.min(200, Math.round(analysis.bpm * 2)); reanalyzeGrid(); });
+  document.getElementById("offMinus").addEventListener("click", () => { customOffsetSec -= 0.05; reanalyzeGrid(); });
+  document.getElementById("offPlus").addEventListener("click", () => { customOffsetSec += 0.05; reanalyzeGrid(); });
 
   document.getElementById("copyBtn").addEventListener("click", async () => {
     await navigator.clipboard.writeText(exportPlainText());
