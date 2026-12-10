@@ -377,7 +377,10 @@ app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
         };
 
         using var gHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
-        var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(geminiKey)}";
+        var isVertexExpress = geminiKey.StartsWith("AQ.", StringComparison.OrdinalIgnoreCase);
+        var url = isVertexExpress
+            ? $"https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(geminiKey)}"
+            : $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={Uri.EscapeDataString(geminiKey)}";
         using var gRes = await gHttp.PostAsync(url, new StringContent(JsonSerializer.Serialize(geminiBody), System.Text.Encoding.UTF8, "application/json"));
         var gText = await gRes.Content.ReadAsStringAsync();
         if (!gRes.IsSuccessStatusCode)
