@@ -369,7 +369,7 @@ app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
                     parts = new object[]
                     {
                         new { inline_data = new { mime_type = mime, data = b64 } },
-                        new { text = $"Transcribe la letra cantada de esta canción {langHint} línea por línea con su tiempo exacto en segundos. Devuelve SOLO un JSON válido con este formato exacto sin texto adicional ni bloques markdown: {{\"segments\":[{{\"start\":12.5,\"end\":16.2,\"text\":\"línea cantada\"}}]}}. Si es instrumental sin voz devuelve {{\"segments\":[]}}." },
+                        new { text = $"Eres un transcriptor musical profesional (estilo LaCuerda.net y Chordify). Escucha atentamente esta canción completa {langHint}: identifica la tonalidad, el BPM, TODOS los acordes reales en cifrado americano (ej. C, G, Am, F, Dm, E7, Bm, etc.) con sus tiempos exactos en segundos, y transcribe cada línea de la letra cantada colocando los acordes entre corchetes justo antes de la sílaba donde cambia el acorde (formato ChordPro, ej. '[F]Cuando te [G]busco en mi [Am]corazón'). Devuelve SOLO un JSON válido sin markdown con este formato exacto: {{\"key\":\"C Mayor\",\"bpm\":120,\"chords\":[{{\"start\":0.0,\"end\":4.0,\"chord\":\"C\"}}],\"segments\":[{{\"start\":12.5,\"end\":16.2,\"text\":\"Cuando te busco en mi corazón\",\"chordPro\":\"[F]Cuando te [G]busco en mi [Am]corazón\"}}]}}." },
                     },
                 },
             },
@@ -412,15 +412,34 @@ app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
         if (rawJson.StartsWith("json", StringComparison.OrdinalIgnoreCase)) rawJson = rawJson[4..].Trim();
 
         var gSegments = new List<object>();
+        var gChords = new List<object>();
+        string gKey = "";
+        int gBpm = 0;
         using (var parsed = JsonDocument.Parse(rawJson))
         {
-            if (parsed.RootElement.TryGetProperty("segments", out var segArr) && segArr.ValueKind == JsonValueKind.Array)
+            var pr = parsed.RootElement;
+            if (pr.TryGetProperty("key", out var ke)) gKey = ke.GetString() ?? "";
+            if (pr.TryGetProperty("bpm", out var be) && be.ValueKind == JsonValueKind.Number) gBpm = (int)Math.Round(be.GetDouble());
+            if (pr.TryGetProperty("chords", out var chArr) && chArr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var c in chArr.EnumerateArray())
+                {
+                    gChords.Add(new
+                    {
+                        chord = c.TryGetProperty("chord", out var cs) ? cs.GetString() : "",
+                        start = c.TryGetProperty("start", out var st) ? st.GetDouble() : 0.0,
+                        end = c.TryGetProperty("end", out var en) ? en.GetDouble() : 0.0,
+                    });
+                }
+            }
+            if (pr.TryGetProperty("segments", out var segArr) && segArr.ValueKind == JsonValueKind.Array)
             {
                 foreach (var s in segArr.EnumerateArray())
                 {
                     gSegments.Add(new
                     {
                         text = s.TryGetProperty("text", out var st) ? st.GetString() : "",
+                        chordPro = s.TryGetProperty("chordPro", out var cp) ? cp.GetString() : "",
                         start = s.TryGetProperty("start", out var ss) ? ss.GetDouble() : 0.0,
                         end = s.TryGetProperty("end", out var se) ? se.GetDouble() : 0.0,
                     });
@@ -434,6 +453,9 @@ app.MapPost("/api/chords/transcribe", async (HttpContext ctx) =>
             provider = $"Google {usedModel} (Gratis)",
             text = "",
             language = lang ?? "auto",
+            key = gKey,
+            bpm = gBpm,
+            chords = gChords,
             words = Array.Empty<object>(),
             segments = gSegments,
         });

@@ -10,30 +10,33 @@ window.ChordEngine = (() => {
   const ROOTS_EN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const ROOTS_ES = ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
 
-  // Chord templates: [suffix, intervals[], weightPenalty]
+  // Clean musical chord templates: [suffix, intervals[], complexityPenalty]
+  // Triads (Maj/Min) are favored unless a 7th/sus4 is unmistakably present.
   const CHORD_TYPES = [
-    ["", [0, 4, 7], 1.00],        // Major
-    ["m", [0, 3, 7], 0.99],       // Minor
-    ["7", [0, 4, 7, 10], 0.92],   // Dominant 7
-    ["m7", [0, 3, 7, 10], 0.92],  // Minor 7
-    ["maj7", [0, 4, 7, 11], 0.90],// Major 7
-    ["sus4", [0, 5, 7], 0.88],    // Sus4
-    ["dim", [0, 3, 6], 0.84],     // Diminished
+    ["", [0, 4, 7], 0.00],        // Major
+    ["m", [0, 3, 7], 0.00],       // Minor
+    ["7", [0, 4, 7, 10], 0.14],   // Dominant 7
+    ["m7", [0, 3, 7, 10], 0.16],  // Minor 7
+    ["maj7", [0, 4, 7, 11], 0.16],// Major 7
+    ["sus4", [0, 5, 7], 0.15],    // Sus4
   ];
 
-  // Prebuild normalized 12-bin chord vectors
+  // Prebuild chord masks (positive for chord tones, negative for non-chord tones!)
   const TEMPLATES = [];
   for (let root = 0; root < 12; root++) {
-    for (const [suffix, intervals, weight] of CHORD_TYPES) {
+    for (const [suffix, intervals, penalty] of CHORD_TYPES) {
+      const inChord = new Uint8Array(12);
       const vec = new Float64Array(12);
       intervals.forEach((iv, idx) => {
-        vec[(root + iv) % 12] = idx === 0 ? 1.25 : 1.0;
+        const pc = (root + iv) % 12;
+        inChord[pc] = 1;
+        vec[pc] = idx === 0 ? 1.35 : (idx === 1 ? 1.15 : 0.95);
       });
-      let norm = 0;
-      for (let i = 0; i < 12; i++) norm += vec[i] * vec[i];
-      norm = Math.sqrt(norm);
-      for (let i = 0; i < 12; i++) vec[i] /= norm;
-      TEMPLATES.push({ root, suffix, vec, weight });
+      // Penalize non-chord notes so Dm7 never steals F, C or Am!
+      for (let p = 0; p < 12; p++) {
+        if (!inChord[p]) vec[p] = -0.35;
+      }
+      TEMPLATES.push({ root, suffix, vec, inChord, penalty });
     }
   }
 
@@ -198,23 +201,22 @@ window.ChordEngine = (() => {
     const stepChromas = [];
 
     const minBin = Math.max(1, Math.floor(55 * fftSize / sr));
-    const maxBin = Math.min(fftSize / 2 - 1, Math.ceil(2093 * fftSize / sr));
+    const bassMaxBin = Math.min(fftSize / 2 - 1, Math.ceil(220 * fftSize / sr));
+    const maxBin = Math.min(fftSize / 2 - 1, Math.ceil(1600 * fftSize / sr));
     const binToPc = new Int8Array(maxBin + 1);
-    const binWeight = new Float32Array(maxBin + 1);
     for (let b = minBin; b <= maxBin; b++) {
       const freq = b * sr / fftSize;
       const midi = 69 + 12 * Math.log2(freq / 440);
       binToPc[b] = ((Math.round(midi) % 12) + 12) % 12;
-      // Weight bass root (60-200 Hz) + harmony midrange (200-1100 Hz)
-      binWeight[b] = freq < 200 ? 1.15 : (freq > 1100 ? 0.55 : 1.0);
     }
 
     for (let s = 0; s < numSteps; s++) {
       const tStart = startOffset + s * beatSec;
       const tEnd = Math.min(duration, tStart + beatSec);
       const chroma = new Float64Array(12);
+      const bassChroma = new Float64Array(12);
 
-      // Strictly sample INSIDE the current beat [18% .. 76%] so the NEXT beat NEVER bleeds backward!
+      // Strictly sample INSIDE the current beat [20% .. 75%] so the NEXT beat NEVER bleeds backward!
       const samplePoints = [tStart + beatSec * 0.28, tStart + beatSec * 0.56];
       let energy = 0;
       for (const tp of samplePoints) {
@@ -227,17 +229,34 @@ window.ChordEngine = (() => {
         }
         fft(re, im);
         for (let b = minBin; b <= maxBin; b++) {
-          const mag = Math.sqrt(re[b] * re[b] + im[b] * im[b]) * binWeight[b];
-          chroma[binToPc[b]] += mag;
+          const mag = Math.log1p(25 * Math.sqrt(re[b] * re[b] + im[b] * im[b]));
+          const pc = binToPc[b];
+          if (b <= bassMaxBin) {
+            bassChroma[pc] += mag;
+            chroma[pc] += mag * 0.65;
+          } else {
+            chroma[pc] += mag;
+          }
         }
       }
 
+      // Subtract noise floor (median across 12 bins) so broadband drums/reverb cancel out!
+      const sorted = Array.from(chroma).sort((a, b) => a - b);
+      const floor = sorted[4]; // lower-middle floor
       let norm = 0;
-      for (let p = 0; p < 12; p++) { norm += chroma[p] * chroma[p]; globalChroma[p] += chroma[p]; }
+      for (let p = 0; p < 12; p++) {
+        chroma[p] = Math.max(0, chroma[p] - floor);
+        norm += chroma[p] * chroma[p];
+        globalChroma[p] += chroma[p];
+      }
       norm = Math.sqrt(norm);
       if (norm > 1e-6) for (let p = 0; p < 12; p++) chroma[p] /= norm;
 
-      stepChromas.push({ start: tStart, end: tEnd, beatInBar: (s % 4) + 1, chroma, silent: energy < 0.015 });
+      let bMax = 0;
+      for (let p = 0; p < 12; p++) if (bassChroma[p] > bMax) bMax = bassChroma[p];
+      if (bMax > 1e-6) for (let p = 0; p < 12; p++) bassChroma[p] /= bMax;
+
+      stepChromas.push({ start: tStart, end: tEnd, beatInBar: (s % 4) + 1, chroma, bassChroma, silent: energy < 0.015 });
       if (onProgress && s % 24 === 0) {
         onProgress(20 + Math.round(65 * s / numSteps), `Analizando armonía por pulso (${Math.round(100 * s / numSteps)}%)…`);
         await new Promise(r => setTimeout(r, 0));
@@ -247,7 +266,7 @@ window.ChordEngine = (() => {
     if (onProgress) onProgress(88, "Cuadrando cambios de acorde en compases (1-2-3-4)…");
     const key = detectKey(globalChroma);
 
-    // Bar-aware Viterbi decoding: favors chord changes on Beat 1 & Beat 3, resists early jumps on Beat 2 & Beat 4!
+    // Bar-aware Viterbi decoding with bass-root reinforcement & realistic stay-bonus!
     const T = stepChromas.length;
     const K = TEMPLATES.length;
     const dp = Array.from({ length: T }, () => new Float64Array(K));
@@ -255,16 +274,18 @@ window.ChordEngine = (() => {
 
     for (let t = 0; t < T; t++) {
       const ch = stepChromas[t].chroma;
+      const bch = stepChromas[t].bassChroma;
       const beatNum = stepChromas[t].beatInBar; // 1, 2, 3, 4
-      // Stronger stay-bonus on weak beats (2 & 4) so chords change RIGHT on beats 1 and 3!
-      const stayBonus = beatNum === 1 ? 0.16 : (beatNum === 3 ? 0.24 : 0.42);
+      // Realistic stay-bonus: allows crisp chord changes on Beat 1/3 while preventing random flicker on 2/4
+      const stayBonus = beatNum === 1 ? 0.05 : (beatNum === 3 ? 0.08 : 0.16);
       for (let k = 0; k < K; k++) {
         const tpl = TEMPLATES[k];
-        let dot = 0;
-        for (let p = 0; p < 12; p++) dot += ch[p] * tpl.vec[p];
-        const emit = dot * tpl.weight;
+        let score = 0;
+        for (let p = 0; p < 12; p++) score += ch[p] * tpl.vec[p];
+        // Bass root reinforcement: if the bass is playing this chord's root, boost strongly!
+        score += 0.42 * bch[tpl.root] - tpl.penalty;
         if (t === 0) {
-          dp[0][k] = emit;
+          dp[0][k] = score;
           back[0][k] = -1;
         } else {
           let bestPrev = 0, bestVal = -1e9;
@@ -272,7 +293,7 @@ window.ChordEngine = (() => {
             const val = dp[t - 1][pk] + (pk === k ? stayBonus : 0);
             if (val > bestVal) { bestVal = val; bestPrev = pk; }
           }
-          dp[t][k] = bestVal + emit;
+          dp[t][k] = bestVal + score;
           back[t][k] = bestPrev;
         }
       }
@@ -316,15 +337,64 @@ window.ChordEngine = (() => {
     return beats[beats.length - 1] || { root: -1, suffix: "" };
   }
 
+  function parseChordSymbol(sym) {
+    if (!sym || sym === "N.C.") return { root: -1, suffix: "" };
+    const m = sym.trim().match(/^([A-G])([#b]?)(.*)$/i);
+    if (!m) return { root: -1, suffix: sym };
+    const baseMap = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    let r = baseMap[m[1].toUpperCase()];
+    if (m[2] === "#") r = (r + 1) % 12;
+    else if (m[2] === "b") r = (r + 11) % 12;
+    return { root: r, suffix: m[3] || "" };
+  }
+
+  function parseChordProLine(chordPro, transpose = 0, notation = "en") {
+    let chordLine = "";
+    let lyricLine = "";
+    const regex = /\[([^\]]+)\]/g;
+    let lastIdx = 0;
+    let match;
+    while ((match = regex.exec(chordPro)) !== null) {
+      lyricLine += chordPro.slice(lastIdx, match.index);
+      const col = lyricLine.length;
+      const parsed = parseChordSymbol(match[1]);
+      const formatted = parsed.root >= 0 ? formatChord(parsed.root, parsed.suffix, transpose, notation) : match[1];
+      while (chordLine.length < col) chordLine += " ";
+      if (chordLine.length > col) chordLine += " ";
+      chordLine += formatted;
+      lastIdx = regex.lastIndex;
+    }
+    lyricLine += chordPro.slice(lastIdx);
+    return { chordLine, lyricLine };
+  }
+
   /**
-   * Builds LaCuerda.net style Chord-Over-Lyrics text from either:
+   * Builds LaCuerda.net style Chord-Over-Lyrics text from:
+   * - Gemini ChordPro lines ([F]palabra [G]palabra), OR
    * - Timed Whisper words/segments, OR
    * - Plain pasted lyrics distributed smoothly across the song timeline.
    */
   function buildLaCuerdaSheet({ beats, duration, words, segments, manualLyrics, transpose = 0, notation = "en" }) {
     const fmt = (c) => formatChord(c.root, c.suffix, transpose, notation);
 
-    // Case 1: Timed segments + words from Groq Whisper
+    // Case 0: Gemini ChordPro lines (real AI-heard chords placed directly over exact syllables!)
+    if (segments && segments.length > 0 && segments.some(s => s.chordPro && s.chordPro.includes("["))) {
+      const lines = [];
+      for (const seg of segments) {
+        const cp = (seg.chordPro || seg.text || "").trim();
+        if (!cp) continue;
+        if (cp.includes("[")) {
+          const { chordLine, lyricLine } = parseChordProLine(cp, transpose, notation);
+          if (chordLine.trim()) lines.push({ type: "chord", text: chordLine, time: seg.start || 0 });
+          if (lyricLine.trim()) lines.push({ type: "lyric", text: lyricLine, time: seg.start || 0 });
+        } else {
+          lines.push({ type: "lyric", text: cp, time: seg.start || 0 });
+        }
+      }
+      return lines;
+    }
+
+    // Case 1: Timed segments + words from Whisper
     if (segments && segments.length > 0) {
       const lines = [];
       for (const seg of segments) {
@@ -463,6 +533,7 @@ window.ChordEngine = (() => {
     formatChord,
     formatKey,
     formatTime,
+    parseChordSymbol,
     chordAtTime,
     buildLaCuerdaSheet,
     encodeCompactMonoWav,
